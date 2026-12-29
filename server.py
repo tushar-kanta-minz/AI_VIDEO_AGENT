@@ -73,95 +73,6 @@ class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1)
 
 
-def _build_demo_result(source: str, language: str) -> Dict[str, Any]:
-    """Generate realistic demo output so the dashboard is immediately testable."""
-    is_hinglish = language.lower() == "hinglish"
-    if is_hinglish:
-        title = "AI Agent Architecture & YouTube RAG Pipeline — Deep Dive (Hinglish)"
-        summary = (
-            "Is session mein humne dekha ki kaise ek YouTube video ya local audio file ko "
-            "chunks mein split karke transcribe kiya jata hai, aur phir LLM ki madad se "
-            "action items, key decisions, aur open questions extract kiye jate hain. "
-            "Last mein vector store + RAG chain build karke real-time Q&A enable kiya gaya."
-        )
-        transcript = (
-            "[00:00] Welcome everyone! Aaj hum apna AI YouTube Processor pipeline review kar rahe hain.\n"
-            "[00:42] Step 1 hai audio_processor.py jo YouTube URL ya local file ko clean chunks mein todta hai.\n"
-            "[01:35] Step 2 mein transcribe_all() har chunk ko text mein convert karta hai, English aur Hinglish dono support ke saath.\n"
-            "[02:20] Rahul ne suggest kiya ki hum Whisper chunk overlap 2 seconds rakhein taaki words cut na hon.\n"
-            "[03:10] Priya ne confirm kiya ki RAG engine ke liye FAISS + recursive text splitter best kaam kar raha hai.\n"
-            "[04:05] Open question: Kya humein long 2-hour podcasts ke liye streaming transcription add karni chahiye?\n"
-            "[04:55] Next sprint mein hum interactive web dashboard aur fun quiz mode bhi ship karenge!"
-        )
-    else:
-        title = "Building an End-to-End AI YouTube & Meeting RAG Assistant"
-        summary = (
-            "The video walks through a modular AI pipeline that ingests YouTube URLs or local audio/video files, "
-            "splits them into manageable chunks, and transcribes them into text. It then generates a concise title "
-            "and executive summary, extracts structured action items, key decisions, and open questions, and builds "
-            "a Retrieval-Augmented Generation (RAG) chain for interactive Q&A."
-        )
-        transcript = (
-            "[00:00] Welcome everyone! Today we are reviewing our AI YouTube Processor pipeline end-to-end.\n"
-            "[00:42] First, process_input() downloads or loads the media source and splits it into audio chunks.\n"
-            "[01:35] Next, transcribe_all() converts each chunk into clean text supporting both English and Hinglish.\n"
-            "[02:20] Alex suggested keeping a 2-second overlap between audio chunks so sentences are never clipped.\n"
-            "[03:10] Maya confirmed that our RAG engine with chunked embeddings answers follow-up questions accurately.\n"
-            "[04:05] Open question: Should we add streaming transcription for 2+ hour podcasts and livestreams?\n"
-            "[04:55] By next Friday, we will launch the interactive dashboard with chat, exports, and a fun quiz mode!"
-        )
-
-    action_items = [
-        "Add 2-second overlap in audio chunking inside utils/audio_processor.py (Owner: Alex)",
-        "Benchmark Hinglish transcription accuracy on 3 sample YouTube videos (Owner: Priya)",
-        "Deploy interactive dashboard and connect RAG chat endpoint (Owner: Team)",
-        "Evaluate streaming transcription support for 2+ hour videos",
-    ]
-    key_decisions = [
-        "Use modular pipeline stages: process_input -> transcribe_all -> summarize/extract -> build_rag_chain",
-        "Support both English and Hinglish language modes at ingestion time",
-        "Expose RAG Q&A via persistent session state for low-latency follow-up questions",
-    ]
-    open_questions = [
-        "Should we add streaming transcription for 2+ hour podcasts?",
-        "Which embedding model gives the best recall for mixed Hinglish transcripts?",
-        "Do we want automatic speaker diarization in v2?",
-    ]
-
-    return {
-        "title": title,
-        "transcript": transcript,
-        "summary": summary,
-        "action_items": action_items,
-        "key_decisions": key_decisions,
-        "open_questions": open_questions,
-        "rag_chain": None,
-        "demo": True,
-        "source": source,
-        "language": language,
-    }
-
-
-def _demo_answer(session: Dict[str, Any], question: str) -> str:
-    q = question.lower()
-    if "action" in q or "todo" in q or "task" in q:
-        items = session.get("action_items", [])
-        if isinstance(items, list):
-            return "Here are the extracted action items:\n" + "\n".join(f"• {x}" for x in items)
-        return str(items)
-    if "decision" in q:
-        decs = session.get("key_decisions", [])
-        if isinstance(decs, list):
-            return "Key decisions made:\n" + "\n".join(f"• {x}" for x in decs)
-        return str(decs)
-    if "question" in q or "open" in q:
-        qs = session.get("open_questions", [])
-        if isinstance(qs, list):
-            return "Open questions:\n" + "\n".join(f"• {x}" for x in qs)
-        return str(qs)
-    if "transcript" in q:
-        return session.get("transcript", "")
-    return session.get("summary", "No summary available.")
 
 
 @app.get("/api/health")
@@ -178,34 +89,30 @@ def process_source(req: ProcessRequest) -> Dict[str, Any]:
     started = time.time()
     session_id = str(uuid.uuid4())
 
-    use_demo = req.demo_mode or not PIPELINE_AVAILABLE
-    if use_demo:
-        result = _build_demo_result(req.source, req.language)
-    else:
-        try:
-            chunks = process_input(req.source)
-            transcript = transcribe_all(chunks)
-            title = generate_title(transcript)
-            summary = summarize(transcript)
-            action_items = extract_action_items(transcript)
-            decisions = extract_key_decisions(transcript)
-            questions = extract_questions(transcript)
-            rag_chain = build_rag_chain(transcript)
+    try:
+        chunks = process_input(req.source)
+        transcript = transcribe_all(chunks)
+        title = generate_title(transcript)
+        summary = summarize(transcript)
+        action_items = extract_action_items(transcript)
+        decisions = extract_key_decisions(transcript)
+        questions = extract_questions(transcript)
+        rag_chain = build_rag_chain(transcript)
 
-            result = {
-                "title": title,
-                "transcript": transcript,
-                "summary": summary,
-                "action_items": action_items,
-                "key_decisions": decisions,
-                "open_questions": questions,
-                "rag_chain": rag_chain,
-                "demo": False,
-                "source": req.source,
-                "language": req.language,
-            }
-        except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Pipeline failed: {exc}") from exc
+        result = {
+            "title": title,
+            "transcript": transcript,
+            "summary": summary,
+            "action_items": action_items,
+            "key_decisions": decisions,
+            "open_questions": questions,
+            "rag_chain": rag_chain,
+            "demo": False,
+            "source": req.source,
+            "language": req.language,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Pipeline failed: {exc}") from exc
 
     SESSIONS[session_id] = result
     elapsed = round(time.time() - started, 2)
@@ -231,8 +138,7 @@ def chat_with_video(req: ChatRequest) -> Dict[str, Any]:
     if not session:
         raise HTTPException(status_code=404, detail="Session not found. Process a video or file first.")
 
-    if session.get("demo") or session.get("rag_chain") is None:
-        answer = _demo_answer(session, req.question)
+    
     else:
         try:
             answer = ask_question(session["rag_chain"], req.question)

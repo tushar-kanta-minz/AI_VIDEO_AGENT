@@ -15,6 +15,8 @@ import {
   normalizeList,
 } from "./utils/helpers";
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 export default function App() {
   const [source, setSource] = useState("");
   const [language, setLanguage] = useState("english");
@@ -38,7 +40,7 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/health");
+        const res = await fetch(`${API_URL}/api/health`);
         if (!res.ok) throw new Error();
         const health = await res.json();
         if (health.pipeline_available) {
@@ -65,7 +67,7 @@ export default function App() {
     try {
       let payload;
       if (backendStatus !== "offline") {
-        const res = await fetch("/api/process", {
+        const res = await fetch(`${API_URL}/api/process`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ source: src, language: lang, demo_mode: forceDemo }),
@@ -128,7 +130,7 @@ export default function App() {
     try {
       let answer;
       if (backendStatus !== "offline" && sessionId && sessionId !== "local-demo") {
-        const res = await fetch("/api/chat", {
+        const res = await fetch(`${API_URL}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ session_id: sessionId, question }),

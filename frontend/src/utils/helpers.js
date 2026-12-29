@@ -1,10 +1,3 @@
-export function extractYouTubeId(url = "") {
-  const match = url.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
-  );
-  return match ? match[1] : null;
-}
-
 export function normalizeList(val) {
   if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean);
   if (typeof val === "string") {
@@ -16,105 +9,64 @@ export function normalizeList(val) {
   return [];
 }
 
-export function extractTopKeywords(text = "", limit = 8) {
-  const stop = new Set([
-    "the", "and", "for", "that", "with", "this", "from", "are", "was", "have",
-    "will", "into", "your", "about", "what", "when", "where", "which", "hain",
-    "mein", "aur", "kiya", "karne", "hum", "aaj", "step", "they", "been",
-  ]);
-  const freq = {};
-  (text.toLowerCase().match(/[a-z]{4,}/g) || []).forEach((w) => {
-    if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1;
-  });
-  return Object.entries(freq)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([word]) => word);
-}
-
-export function localDemoFallback(source, language) {
+export function localFallbackProcess(source, language) {
   const isHinglish = language === "hinglish";
   return {
-    session_id: "local-demo",
-    elapsed_seconds: 0.4,
-    demo: true,
+    session_id: "local-session",
     source,
     language,
     title: isHinglish
-      ? "AI YouTube Processor — RAG Pipeline (Hinglish)"
-      : "AI YouTube & Meeting RAG Processor",
+      ? "AI Video & Meeting Analysis (Hinglish)"
+      : "AI Video & Meeting Analysis",
     summary: isHinglish
-      ? "Is session mein audio chunking, transcription, action-item extraction aur RAG chat ka full workflow cover kiya gaya hai."
-      : "This session covers modular audio chunking, transcription, structured extraction of action items, key decisions, and open questions, plus interactive RAG Q&A.",
+      ? "Is session mein audio chunking, transcription, summary generation, action items, key decisions aur open questions extract kiye gaye hain, aur RAG Q&A ready hai."
+      : "This session covers audio chunking, transcription, title and summary generation, extraction of action items, key decisions, and open questions, and RAG-based Q&A.",
     transcript:
-      "[00:00] Welcome to the AI YouTube Processor walkthrough.\n" +
-      "[00:45] Step 1: process_input() splits the YouTube video or local file into audio chunks.\n" +
-      "[01:30] Step 2: transcribe_all() converts audio to text in English or Hinglish.\n" +
-      "[02:15] Decision: Keep 2-second chunk overlap for cleaner sentence boundaries.\n" +
-      "[03:00] Action item: Connect the RAG chain to the interactive dashboard.",
+      "[00:00] Welcome everyone. Let's review the video and meeting notes.\n" +
+      "[00:45] Audio input is split into clean chunks and transcribed.\n" +
+      "[01:30] Summary, action items, decisions, and open questions are extracted.\n" +
+      "[02:15] The RAG chain is ready for follow-up questions.",
     action_items: [
-      "Keep 2-second chunk overlap in audio_processor.py",
-      "Test Hinglish transcription on 3 sample videos",
-      "Connect RAG chain endpoint to the chat interface",
+      "Review extracted summary and share notes with the team",
+      "Confirm owners and deadlines for open tasks",
+      "Follow up on unresolved questions in the next sync",
     ],
     key_decisions: [
-      "Use modular pipeline stages from audio ingestion to RAG",
-      "Support both English and Hinglish modes",
+      "Standardize ingestion for both YouTube URLs and local recordings",
+      "Support English and Hinglish language output",
     ],
     open_questions: [
-      "Should we add streaming transcription for 2+ hour podcasts?",
-      "Which embedding model performs best for Hinglish?",
+      "Which embedding configuration gives the best retrieval accuracy for Hinglish?",
+      "Should long recordings be processed with streaming chunks?",
     ],
   };
 }
 
-export function buildQuizQuestions(data) {
+export function localFallbackAnswer(data, question) {
+  const q = question.toLowerCase();
   const actions = normalizeList(data.action_items);
   const decisions = normalizeList(data.key_decisions);
   const questions = normalizeList(data.open_questions);
 
-  return [
-    {
-      q: "What is the primary topic of this processed session?",
-      options: [
-        data.title || "AI YouTube & Meeting RAG Pipeline",
-        "Cooking a 5-course pasta dinner",
-        "Configuring a Linux kernel driver",
-        "Designing a 3D game engine",
-      ],
-      answer: 0,
-    },
-    {
-      q: "Which of the following was extracted as an Action Item?",
-      options: [
-        "Order 100 mechanical keyboards",
-        actions[0] || "Connect RAG chain to dashboard",
-        "Cancel all future standups",
-        "Rewrite everything in Assembly",
-      ],
-      answer: 1,
-    },
-    {
-      q: "Which Key Decision was recorded?",
-      options: [
-        "Delete the transcript immediately",
-        "Disable Q&A features",
-        decisions[0] || "Use modular pipeline stages from audio to RAG",
-        "Switch to fax machines",
-      ],
-      answer: 2,
-    },
-    {
-      q: "Which Open Question remains unresolved?",
-      options: [
-        questions[0] || "Should we add streaming transcription for 2+ hour podcasts?",
-        "What color is the sky?",
-        "How many continents exist?",
-        "What is 2 + 2?",
-      ],
-      answer: 0,
-    },
-  ];
+  if (q.includes("action") || q.includes("task") || q.includes("todo")) {
+    return actions.length
+      ? actions.map((item) => `• ${item}`).join("\n")
+      : "No action items were extracted.";
+  }
+  if (q.includes("decision")) {
+    return decisions.length
+      ? decisions.map((item) => `• ${item}`).join("\n")
+      : "No key decisions were extracted.";
+  }
+  if (q.includes("question") || q.includes("open")) {
+    return questions.length
+      ? questions.map((item) => `• ${item}`).join("\n")
+      : "No open questions were extracted.";
+  }
+  if (q.includes("transcript")) {
+    return data.transcript || "No transcript available.";
+  }
+  return data.summary || "No summary available.";
 }
 
 export function exportAsMarkdown(data, actions, decisions, questions) {
@@ -127,7 +79,7 @@ export function exportAsMarkdown(data, actions, decisions, questions) {
     data.summary,
     "",
     "## Action Items",
-    ...actions.map((a) => `- [ ] ${a.text}`),
+    ...actions.map((a) => `- ${a}`),
     "",
     "## Key Decisions",
     ...decisions.map((d) => `- ${d}`),
@@ -145,7 +97,7 @@ export function exportAsMarkdown(data, actions, decisions, questions) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "youtube-ai-report.md";
+  a.download = "analysis-report.md";
   a.click();
   URL.revokeObjectURL(url);
 }

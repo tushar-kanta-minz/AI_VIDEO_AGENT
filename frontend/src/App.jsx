@@ -1,29 +1,26 @@
 import { useEffect, useState } from "react";
+import { Menu } from "lucide-react";
 import Sidebar from "./components/Sidebar";
 import ChatView from "./components/ChatView";
 import {
   ActionsView,
-  CreativeView,
   DecisionsView,
   SummaryView,
   TranscriptView,
 } from "./components/InsightsViews";
 import {
-  buildQuizQuestions,
   exportAsMarkdown,
-  localDemoFallback,
+  localFallbackAnswer,
+  localFallbackProcess,
   normalizeList,
 } from "./utils/helpers";
-
 const API_URL = import.meta.env.VITE_API_URL;
-
 export default function App() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [source, setSource] = useState("");
   const [language, setLanguage] = useState("english");
-  const [demoMode, setDemoMode] = useState(false);
-  const [backendStatus, setBackendStatus] = useState("checking"); // live | demo | offline
+  const [backendOnline, setBackendOnline] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [pipelineStep, setPipelineStep] = useState(0);
 
   const [activeView, setActiveView] = useState("chat");
   const [sessionId, setSessionId] = useState(null);
@@ -31,8 +28,6 @@ export default function App() {
   const [actions, setActions] = useState([]);
   const [decisions, setDecisions] = useState([]);
   const [questions, setQuestions] = useState([]);
-  const [quizQuestions, setQuizQuestions] = useState([]);
-  const [transcriptSearch, setTranscriptSearch] = useState("");
 
   const [messages, setMessages] = useState([]);
   const [isThinking, setIsThinking] = useState(false);
@@ -41,36 +36,22 @@ export default function App() {
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/health`);
-        if (!res.ok) throw new Error();
-        const health = await res.json();
-        if (health.pipeline_available) {
-          setBackendStatus("live");
-        } else {
-          setBackendStatus("demo");
-          setDemoMode(true);
-        }
+        if (res.ok) setBackendOnline(true);
       } catch {
-        setBackendStatus("offline");
-        setDemoMode(true);
+        setBackendOnline(false);
       }
     })();
   }, []);
 
-  const handleProcess = async (src, lang, forceDemo) => {
+  const handleProcess = async (src, lang) => {
     setIsProcessing(true);
-    setPipelineStep(1);
-
-    const stepTimer = setInterval(() => {
-      setPipelineStep((s) => (s < 4 ? s + 1 : s));
-    }, 220);
-
     try {
       let payload;
-      if (backendStatus !== "offline") {
+      if (backendOnline) {
         const res = await fetch(`${API_URL}/api/process`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: src, language: lang, demo_mode: forceDemo }),
+          body: JSON.stringify({ source: src, language: lang }),
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
@@ -78,17 +59,11 @@ export default function App() {
         }
         payload = await res.json();
       } else {
-        await new Promise((r) => setTimeout(r, 750));
-        payload = localDemoFallback(src, lang);
+        await new Promise((r) => setTimeout(r, 400));
+        payload = localFallbackProcess(src, lang);
       }
 
-      clearInterval(stepTimer);
-      setPipelineStep(6);
-
-      const parsedActions = normalizeList(payload.action_items).map((text) => ({
-        text,
-        done: false,
-      }));
+      const parsedActions = normalizeList(payload.action_items);
       const parsedDecisions = normalizeList(payload.key_decisions);
       const parsedQuestions = normalizeList(payload.open_questions);
 
@@ -97,19 +72,16 @@ export default function App() {
       setActions(parsedActions);
       setDecisions(parsedDecisions);
       setQuestions(parsedQuestions);
-      setQuizQuestions(buildQuizQuestions(payload));
 
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now(),
           role: "assistant",
-          text: `Processed "${payload.title}". Ask me anything about the transcript, inspect extracted insights in the sidebar, or run creative prompts.`,
+          text: `Ready: "${payload.title}". Ask any question about the transcript.`,
         },
       ]);
     } catch (err) {
-      clearInterval(stepTimer);
-      setPipelineStep(0);
       setMessages((prev) => [
         ...prev,
         { id: Date.now(), role: "assistant", text: `Error: ${err.message}` },
@@ -129,7 +101,7 @@ export default function App() {
 
     try {
       let answer;
-      if (backendStatus !== "offline" && sessionId && sessionId !== "local-demo") {
+      if (backendOnline && sessionId && sessionId !== "local-session") {
         const res = await fetch(`${API_URL}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -139,8 +111,8 @@ export default function App() {
         if (!res.ok) throw new Error(body.detail || "Chat request failed");
         answer = body.answer;
       } else {
-        await new Promise((r) => setTimeout(r, 200));
-        answer = `Based on "${data.title}": ${data.summary}`;
+        await new Promise((r) => setTimeout(r, 150));
+        answer = localFallbackAnswer(data, question);
       }
       setMessages((prev) => [
         ...prev,
@@ -156,13 +128,6 @@ export default function App() {
     }
   };
 
-  const handleQuickDemo = () => {
-    const sample = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    setSource(sample);
-    setDemoMode(true);
-    handleProcess(sample, language, true);
-  };
-
   const handleNewSession = () => {
     setSource("");
     setMessages([]);
@@ -170,20 +135,18 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-[#212121] text-[#ececec] md:h-screen md:flex-row md:overflow-hidden">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#212121] text-[#ececec]">
       <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
         source={source}
         setSource={setSource}
         language={language}
         setLanguage={setLanguage}
-        demoMode={demoMode}
-        setDemoMode={setDemoMode}
         isProcessing={isProcessing}
-        pipelineStep={pipelineStep}
         activeView={activeView}
         setActiveView={setActiveView}
         actionsCount={actions.length}
-        backendStatus={backendStatus}
         hasData={Boolean(data)}
         onProcess={handleProcess}
         onNewSession={handleNewSession}
@@ -193,24 +156,27 @@ export default function App() {
       />
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Top Header */}
-        <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-white/10 px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* Header */}
+        <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open menu"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#9b9b9b] hover:bg-[#2a2a2a] hover:text-[#ececec] md:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
             <span className="truncate text-sm font-semibold text-[#ececec]">
               {data?.title || "New analysis"}
             </span>
-            {data && (
-              <span className="hidden text-xs text-[#9b9b9b] sm:inline">
-                {data.language === "hinglish" ? "Hinglish" : "English"} ·{" "}
-                {data.demo ? "Demo" : "Live RAG"} · {data.elapsed_seconds ?? 0}s
-              </span>
-            )}
           </div>
 
           <button
             type="button"
             onClick={() => setMessages([])}
-            className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-[#9b9b9b] transition hover:bg-[#2a2a2a] hover:text-[#ececec]"
+            className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1 text-xs text-[#9b9b9b] transition hover:bg-[#2a2a2a] hover:text-[#ececec]"
           >
             Clear chat
           </button>
@@ -223,62 +189,23 @@ export default function App() {
             hasData={Boolean(data)}
             isThinking={isThinking}
             onSend={handleSendChat}
-            onQuickDemo={handleQuickDemo}
           />
         ) : (
-          <div className="flex-1 overflow-y-auto px-6 py-7">
+          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
             {activeView === "summary" && (
               <SummaryView
                 data={data}
                 actionsCount={actions.length}
                 decisionsCount={decisions.length}
                 questionsCount={questions.length}
-                onTopicClick={(word) => {
-                  setTranscriptSearch(word);
-                  setActiveView("transcript");
-                }}
               />
             )}
-            {activeView === "actions" && (
-              <ActionsView
-                actions={actions}
-                onToggle={(idx) =>
-                  setActions((prev) =>
-                    prev.map((a, i) => (i === idx ? { ...a, done: !a.done } : a))
-                  )
-                }
-                onAdd={(text) =>
-                  setActions((prev) => [...prev, { text, done: false }])
-                }
-              />
-            )}
+            {activeView === "actions" && <ActionsView actions={actions} />}
             {activeView === "decisions" && (
-              <DecisionsView
-                decisions={decisions}
-                questions={questions}
-                onAskInChat={(q) => {
-                  setActiveView("chat");
-                  handleSendChat(q);
-                }}
-              />
+              <DecisionsView decisions={decisions} questions={questions} />
             )}
             {activeView === "transcript" && (
-              <TranscriptView
-                transcript={data?.transcript || ""}
-                search={transcriptSearch}
-                setSearch={setTranscriptSearch}
-              />
-            )}
-            {activeView === "creative" && (
-              <CreativeView
-                key={sessionId || "empty"}
-                hasData={Boolean(data)}
-                quizQuestions={quizQuestions}
-                onRemix={(prompt) => {
-                  setActiveView("chat");
-                  handleSendChat(prompt);
-                }}
-              />
+              <TranscriptView transcript={data?.transcript || ""} />
             )}
           </div>
         )}

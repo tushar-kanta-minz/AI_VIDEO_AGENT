@@ -48,7 +48,6 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://your-frontend.vercel.app",
         "https://ai-video-agent-peach.vercel.app"
     ],
     allow_credentials=True,
@@ -158,38 +157,11 @@ def _demo_answer(session: Dict[str, Any], question: str) -> str:
     if "question" in q or "open" in q:
         qs = session.get("open_questions", [])
         if isinstance(qs, list):
-            return "Open questions still to resolve:\n" + "\n".join(f"• {x}" for x in qs)
+            return "Open questions:\n" + "\n".join(f"• {x}" for x in qs)
         return str(qs)
-    if "eli5" in q or "like i'm 5" in q or "simple" in q:
-        return (
-            "🧒 ELI5: Imagine a super-fast robot ear that listens to a YouTube video, "
-            "writes down everything said, highlights the important homework (action items) and big choices (decisions), "
-            "and then lets you text it any question about the video!"
-        )
-    if "roast" in q:
-        return (
-            "🔥 Roast Mode: Another meeting/video that could have been a 3-bullet Slack message — "
-            "good thing the AI extracted the actual action items so nobody has to rewatch it at 2x speed!"
-        )
-    if "tweet" in q or "thread" in q:
-        return (
-            f"🧵 1/3 Just processed \"{session.get('title', 'this video')}\" with our AI YouTube Processor!\n"
-            f"2/3 Key takeaway: {session.get('summary', '')[:180]}...\n"
-            "3/3 Built with modular chunking + transcription + RAG chat. Try asking it anything!"
-        )
-    if "rap" in q or "hinglish" in q:
-        return (
-            "🎤 Hinglish Rap Summary:\n"
-            "YouTube ka link daala, audio ko chunks mein baanta,\n"
-            "Transcriber ne likha sab, koi word na chhoota kaanta!\n"
-            "Summary aur action items nikle ekdum clean,\n"
-            "RAG chain se poochho kuch bhi — best AI machine!"
-        )
-    return (
-        f"Based on \"{session.get('title', 'the processed source')}\": "
-        f"{session.get('summary', '')} "
-        "(Running in Demo Mode — connect your `core/` and `utils/` modules for live RAG answers.)"
-    )
+    if "transcript" in q:
+        return session.get("transcript", "")
+    return session.get("summary", "No summary available.")
 
 
 @app.get("/api/health")
@@ -289,7 +261,6 @@ def serve_index() -> FileResponse:
 
 if __name__ == "__main__":
     import uvicorn
-
     port = int(os.getenv("PORT", "8000"))
 
     uvicorn.run(

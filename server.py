@@ -23,22 +23,27 @@ load_dotenv()
 
 # Try importing the user's existing pipeline modules.
 PIPELINE_AVAILABLE = False
-IMPORT_ERROR: Optional[str] = None
+IMPORT_ERROR= None
 
 try:
     from utils.audio_processor import process_input
+    print("SUCCESS: audio_processor imported")
     from core.transcriber import transcribe_all
+    print("SUCCESS: transcriber imported")
     from core.summarize import summarize, generate_title
+    print("SUCCESS: summarize imported")
     from core.extractor import (
         extract_action_items,
         extract_key_decisions,
         extract_questions,
     )
+    print("SUCCESS: extractor imported")
     from core.rag_engine import build_rag_chain, ask_question
-
+    print("SUCCESS: rag_engine imported")
     PIPELINE_AVAILABLE = True
 except Exception as exc:  # pragma: no cover - depends on user's local modules
-    IMPORT_ERROR = str(exc)
+    IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
+    print("PIPELINE IMPORT FAILED:", IMPORT_ERROR)
 
 app = FastAPI(
     title="AI YouTube & Meeting Processor Dashboard",
@@ -65,7 +70,7 @@ FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
 class ProcessRequest(BaseModel):
     source: str = Field(..., min_length=1, description="YouTube URL or local file path")
     language: str = Field(default="english", description="english or hinglish")
-    demo_mode: bool = Field(default=False, description="Force demo simulation mode")
+    
 
 
 class ChatRequest(BaseModel):
@@ -86,6 +91,11 @@ def health() -> Dict[str, Any]:
 
 @app.post("/api/process")
 def process_source(req: ProcessRequest) -> Dict[str, Any]:
+    if not PIPELINE_AVAILABLE:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Pipeline modules unavailable: {IMPORT_ERROR}"
+        )
     started = time.time()
     session_id = str(uuid.uuid4())
 
@@ -111,11 +121,30 @@ def process_source(req: ProcessRequest) -> Dict[str, Any]:
             "source": req.source,
             "language": req.language,
         }
+        SESSIONS[session_id] = result
+
+        elapsed = round(time.time() - started, 2)
+
+        return {
+            "session_id": session_id,
+            "elapsed_seconds": elapsed,
+            "demo": False,
+            "title": title,
+            "transcript": transcript,
+            "summary": summary,
+            "action_items": action_items,
+            "key_decisions": decisions,
+            "open_questions": questions,
+            "source": req.source,
+            "language": req.language,
+        }
     except Exception as exc:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Pipeline failed: {exc}") from exc
 
-    SESSIONS[session_id] = result
-    elapsed = round(time.time() - started, 2)
+        SESSIONS[session_id] = result
+        elapsed = round(time.time() - started, 2)
 
     return {
         "session_id": session_id,

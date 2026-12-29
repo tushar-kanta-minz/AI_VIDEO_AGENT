@@ -21,6 +21,7 @@ export default function App() {
   const [language, setLanguage] = useState("english");
   const [backendOnline, setBackendOnline] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [pipelineStep, setPipelineStep] = useState(0);
 
   const [activeView, setActiveView] = useState("chat");
   const [sessionId, setSessionId] = useState(null);
@@ -45,6 +46,12 @@ export default function App() {
 
   const handleProcess = async (src, lang) => {
     setIsProcessing(true);
+    setPipelineStep(1);
+
+    const stepTimer = setInterval(() => {
+      setPipelineStep((s) => (s < 5 ? s + 1 : s));
+    }, 260);
+
     try {
       let payload;
       if (backendOnline) {
@@ -55,13 +62,16 @@ export default function App() {
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.detail || "Pipeline request failed");
+          throw new Error(err.detail || "Failed to process source");
         }
         payload = await res.json();
       } else {
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 1300));
         payload = localFallbackProcess(src, lang);
       }
+
+      clearInterval(stepTimer);
+      setPipelineStep(6);
 
       const parsedActions = normalizeList(payload.action_items);
       const parsedDecisions = normalizeList(payload.key_decisions);
@@ -82,6 +92,8 @@ export default function App() {
         },
       ]);
     } catch (err) {
+      clearInterval(stepTimer);
+      setPipelineStep(0);
       setMessages((prev) => [
         ...prev,
         { id: Date.now(), role: "assistant", text: `Error: ${err.message}` },
@@ -102,7 +114,7 @@ export default function App() {
     try {
       let answer;
       if (backendOnline && sessionId && sessionId !== "local-session") {
-        const res = await fetch(`${API_URL}/api/chat`, {
+        const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ session_id: sessionId, question }),
@@ -119,6 +131,8 @@ export default function App() {
         { id: Date.now() + 1, role: "assistant", text: answer },
       ]);
     } catch (err) {
+      clearInterval(stepTimer);
+      setPipelineStep(0);
       setMessages((prev) => [
         ...prev,
         { id: Date.now() + 1, role: "assistant", text: `Error: ${err.message}` },
@@ -131,6 +145,7 @@ export default function App() {
   const handleNewSession = () => {
     setSource("");
     setMessages([]);
+    setPipelineStep(0);
     setActiveView("chat");
   };
 
@@ -144,6 +159,7 @@ export default function App() {
         language={language}
         setLanguage={setLanguage}
         isProcessing={isProcessing}
+        pipelineStep={pipelineStep}
         activeView={activeView}
         setActiveView={setActiveView}
         actionsCount={actions.length}

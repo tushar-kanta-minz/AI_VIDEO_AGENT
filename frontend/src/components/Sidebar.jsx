@@ -1,4 +1,5 @@
 import {
+  Check,
   CheckSquare,
   Download,
   FileText,
@@ -9,6 +10,14 @@ import {
   ScrollText,
   X,
 } from "lucide-react";
+
+const PIPELINE_STEPS = [
+  "Audio chunking",
+  "Transcription",
+  "Title & summary",
+  "Insights extraction",
+  "RAG index ready",
+];
 
 const NAV_ITEMS = [
   { id: "chat", label: "Chat", icon: MessageSquare },
@@ -26,6 +35,7 @@ export default function Sidebar({
   language,
   setLanguage,
   isProcessing,
+  pipelineStep,
   activeView,
   setActiveView,
   actionsCount,
@@ -38,7 +48,6 @@ export default function Sidebar({
     e.preventDefault();
     if (!source.trim() || isProcessing) return;
     onProcess(source.trim(), language);
-    onClose();
   };
 
   const handleNav = (id) => {
@@ -135,6 +144,38 @@ export default function Sidebar({
             <span>{isProcessing ? "Processing..." : "Analyze"}</span>
           </button>
         </form>
+
+        {/* Animated Workflow Steps */}
+        <div className="flex flex-col gap-2 border-b border-white/10 pb-3.5">
+          {PIPELINE_STEPS.map((label, index) => {
+            const stepNum = index + 1;
+            const isDone = pipelineStep > stepNum;
+            const isActive = pipelineStep === stepNum;
+            return (
+              <div
+                key={label}
+                className={`flex items-center gap-2.5 text-xs transition-colors duration-300 ${
+                  isDone
+                    ? "text-[#10a37f]"
+                    : isActive
+                    ? "font-medium text-[#ececec]"
+                    : "text-[#8e8e8e]"
+                }`}
+              >
+                <span className="grid h-4 w-4 shrink-0 place-items-center">
+                  {isDone ? (
+                    <Check className="h-3.5 w-3.5 text-[#10a37f]" />
+                  ) : isActive ? (
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-white ring-4 ring-white/15" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-white/20" />
+                  )}
+                </span>
+                <span>{label}</span>
+              </div>
+            );
+          })}
+        </div>
 
         {/* Navigation */}
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto" aria-label="Views">

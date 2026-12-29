@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TubeMind AI — Chat &amp; Video Processor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar (ChatGPT-style) -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+          </div>
+          <span>TubeMind AI</span>
+        </div>
+        <button id="newSessionBtn" class="icon-btn" title="New analysis">+</button>
+      </div>
+
+      <!-- Pipeline Source Form -->
+      <form id="processForm" class="sidebar-form">
+        <label class="field-label" for="sourceInput">YouTube URL or File Path</label>
+        <input
+          id="sourceInput"
+          type="text"
+          placeholder="https://youtube.com/watch?v=..."
+          required
+        />
+
+        <div class="form-row">
+          <div class="form-col">
+            <label class="field-label" for="languageSelect">Language</label>
+            <select id="languageSelect">
+              <option value="english" selected>English</option>
+              <option value="hinglish">Hinglish</option>
+            </select>
+          </div>
+          <div class="form-col demo-col">
+            <label class="field-label" for="demoToggle">Mode</label>
+            <label class="toggle-pill">
+              <input id="demoToggle" type="checkbox" />
+              <span>Demo</span>
+            </label>
+          </div>
+        </div>
+
+        <button id="runBtn" type="submit" class="btn-run">
+          <span class="btn-spinner" id="runSpinner" hidden></span>
+          <span id="runBtnText">Process Source</span>
+        </button>
+
+        <button type="button" id="sampleBtn" class="btn-subtle">Load sample URL</button>
+      </form>
+
+      <!-- Minimal Pipeline Progress -->
+      <div id="pipelineStepper" class="pipeline-steps">
+        <div class="p-step" data-step="1"><span class="p-dot"></span>Audio chunking</div>
+        <div class="p-step" data-step="2"><span class="p-dot"></span>Transcription</div>
+        <div class="p-step" data-step="3"><span class="p-dot"></span>Title &amp; summary</div>
+        <div class="p-step" data-step="4"><span class="p-dot"></span>Insights extraction</div>
+        <div class="p-step" data-step="5"><span class="p-dot"></span>RAG index ready</div>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="nav-list" aria-label="Views">
+        <button class="nav-item active" data-view="chat">Chat</button>
+        <button class="nav-item" data-view="summary">Summary &amp; Overview</button>
+        <button class="nav-item" data-view="actions">Action Items <span id="badgeActions" class="nav-count">0</span></button>
+        <button class="nav-item" data-view="decisions">Decisions &amp; Questions</button>
+        <button class="nav-item" data-view="transcript">Transcript</button>
+        <button class="nav-item" data-view="creative">Creative &amp; Quiz</button>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="sidebar-footer">
+        <div id="backendBadge" class="status-row">
+          <span class="status-dot"></span>
+          <span id="backendBadgeText">Checking backend...</span>
+        </div>
+        <button id="exportMdBtn" class="btn-subtle" disabled>Export Markdown</button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      <!-- Top Bar -->
+      <header class="main-header">
+        <div class="header-left">
+          <span id="headerTitle" class="header-title">TubeMind RAG Assistant</span>
+          <span id="headerMeta" class="header-meta"></span>
+        </div>
+        <button id="clearChatBtn" class="btn-ghost-sm" title="Clear chat">Clear chat</button>
+      </header>
+
+      <!-- View: Chat (Default ChatGPT Experience) -->
+      <section id="view-chat" class="view active chat-view">
+        <div id="chatMessages" class="chat-scroll">
+          <div id="chatEmpty" class="chat-empty">
+            <h2>What would you like to analyze?</h2>
+            <p>Enter a YouTube URL or local audio/video path in the sidebar, or launch an instant demo.</p>
+            <div class="starter-grid">
+              <button type="button" id="quickDemoBtn" class="starter-card">
+                <strong>Run instant demo</strong>
+                <span>Simulate the full pipeline and test RAG Q&amp;A</span>
+              </button>
+              <button type="button" class="starter-card prompt-chip" data-prompt="Summarize the top 3 takeaways in bullet points.">
+                <strong>Summarize takeaways</strong>
+                <span>Get the core points in 3 concise bullets</span>
+              </button>
+              <button type="button" class="starter-card prompt-chip" data-prompt="What are all the action items and who owns them?">
+                <strong>List action items</strong>
+                <span>Extract tasks and assigned owners</span>
+              </button>
+              <button type="button" class="starter-card prompt-chip" data-prompt="Explain this entire video like I'm 5 years old (ELI5).">
+                <strong>ELI5 breakdown</strong>
+                <span>Simplify the discussion in plain language</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Composer -->
+        <div class="composer-wrap">
+          <form id="chatForm" class="composer">
+            <input
+              id="chatInput"
+              type="text"
+              placeholder="Message TubeMind AI..."
+              disabled
+              autocomplete="off"
+            />
+            <button id="chatSendBtn" type="submit" class="send-btn" disabled title="Send message">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="19" x2="12" y2="5"></line>
+                <polyline points="5 12 12 5 19 12"></polyline>
+              </svg>
+            </button>
+          </form>
+          <p class="composer-note">Answers are grounded in your processed transcript via RAG.</p>
+        </div>
+      </section>
+
+      <!-- View: Summary & Overview -->
+      <section id="view-summary" class="view doc-view">
+        <div class="doc-container">
+          <div id="ytPreview" class="yt-card" hidden>
+            <img id="ytThumb" alt="YouTube Thumbnail" />
+            <div class="yt-info">
+              <span class="yt-label">YouTube Source</span>
+              <h3 id="resultTitle">Untitled Session</h3>
+              <div class="kpi-line">
+                <span><strong id="kpiWords">0</strong> words</span>
+                <span><strong id="kpiActions">0</strong> actions</span>
+                <span><strong id="kpiDecisions">0</strong> decisions</span>
+                <span><strong id="kpiQuestions">0</strong> questions</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Executive Summary</h3>
+              <button class="btn-ghost-sm copy-btn" data-copy="summary">Copy</button>
+            </div>
+            <p id="summaryText" class="doc-text">Process a source to view the summary.</p>
+          </div>
+
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Key Topics</h3>
+            </div>
+            <div id="keywordCloud" class="topic-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Action Items -->
+      <section id="view-actions" class="view doc-view">
+        <div class="doc-container">
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Action Items</h3>
+              <span id="actionProgress" class="muted-text">0 / 0 completed</span>
+            </div>
+            <ul id="actionList" class="checklist"></ul>
+            <div class="add-row">
+              <input id="newActionInput" type="text" placeholder="Add an action item..." />
+              <button id="addActionBtn" type="button" class="btn-subtle">Add</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Decisions & Questions -->
+      <section id="view-decisions" class="view doc-view">
+        <div class="doc-container">
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Key Decisions</h3>
+              <button class="btn-ghost-sm copy-btn" data-copy="decisions">Copy</button>
+            </div>
+            <div id="decisionsList" class="clean-list"></div>
+          </div>
+
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Open Questions</h3>
+            </div>
+            <div id="questionsList" class="clean-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Transcript -->
+      <section id="view-transcript" class="view doc-view">
+        <div class="doc-container">
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Transcript</h3>
+              <div class="transcript-tools">
+                <input id="transcriptSearch" type="search" placeholder="Search transcript..." />
+                <button class="btn-ghost-sm copy-btn" data-copy="transcript">Copy</button>
+              </div>
+            </div>
+            <div id="transcriptBox" class="transcript-box">Process a source to view the transcript.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Creative & Quiz -->
+      <section id="view-creative" class="view doc-view">
+        <div class="doc-container">
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Creative Prompts</h3>
+            </div>
+            <p class="muted-text" style="margin-bottom: 12px;">
+              Run one-click transformations against the current video in Chat.
+            </p>
+            <div class="creative-grid">
+              <button class="starter-card remix-btn" data-prompt="Explain this entire video like I'm 5 years old (ELI5).">
+                <strong>ELI5 Explanation</strong>
+                <span>Plain-language breakdown</span>
+              </button>
+              <button class="starter-card remix-btn" data-prompt="Roast this video or meeting in a witty, lighthearted way based on the transcript.">
+                <strong>Witty Roast</strong>
+                <span>Lighthearted critique of the session</span>
+              </button>
+              <button class="starter-card remix-btn" data-prompt="Turn the key takeaways into a punchy 3-tweet thread.">
+                <strong>Tweet Thread</strong>
+                <span>3-part social summary</span>
+              </button>
+              <button class="starter-card remix-btn" data-prompt="Write a short fun Hinglish rap summarizing this video.">
+                <strong>Hinglish Rap</strong>
+                <span>Rhythmic Hinglish recap</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="doc-block">
+            <div class="doc-block-head">
+              <h3>Knowledge Check</h3>
+              <span id="quizScore" class="muted-text">Score: 0</span>
+            </div>
+            <p id="quizQuestion" class="quiz-q">Process a source to unlock the knowledge check.</p>
+            <div id="quizOptions" class="quiz-options"></div>
+            <div id="quizFeedback" class="quiz-feedback"></div>
+            <button id="nextQuizBtn" class="btn-subtle" hidden>Next Question</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

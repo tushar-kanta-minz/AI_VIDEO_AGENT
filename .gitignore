@@ -1,0 +1,53 @@
+# ==============================
+# Environment & Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Python & Virtual Environments
+# ==============================
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# ==============================
+# AI Models, Audio/Video & Vector DB
+# ==============================
+downloads/
+vector_db/
+*.sqlite3
+*.db
+*.mp3
+*.mp4
+*.wav
+*.m4a
+*.webm
+*.pdf
+.cache/
+huggingface/
+whisper/
+
+# ==============================
+# Frontend (Node & Vite)
+# ==============================
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==============================
+# IDE & OS Files
+# ==============================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

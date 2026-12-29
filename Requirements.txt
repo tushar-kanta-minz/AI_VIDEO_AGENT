@@ -1,0 +1,55 @@
+
+# ==============================
+# AI Meeting Assistant
+# ==============================
+
+# 1. User Interface
+streamlit
+
+# 2. Audio / Video Processing
+yt-dlp
+pydub
+ffmpeg-python
+
+# 3. Speech-to-Text (Local Whisper)
+openai-whisper
+
+# 4. Language Translation
+deep-translator
+
+# 5. LangChain & Mistral LLM
+langchain
+langchain-core
+langchain-community
+langchain-mistralai
+langchain-google-genai
+
+# 6. RAG & Vector Database
+chromadb
+langchain-chroma
+
+# 7. HuggingFace Embeddings
+sentence-transformers
+transformers
+torch
+
+# 8. Environment Variables
+python-dotenv
+
+# 9. PDF & Text Export
+fpdf2
+
+# 10. Data Processing
+numpy
+pandas
+
+# 11. Utilities
+requests
+tiktoken
+
+fastapi>=0.115.0
+uvicorn>=0.32.0
+python-dotenv>=1.0.1
+pydantic>=2.9.0
+python-multipart>=0.0.12
+

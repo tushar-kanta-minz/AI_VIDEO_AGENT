@@ -9,7 +9,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 import os
 
 def get_llm():
-    return ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite",google_api_key=os.getenv("GEMINI_API_KEY"),
+    return ChatGoogleGenerativeAI(model="gemini-3.8-flash",google_api_key=os.getenv("GEMINI_API_KEY"),
             temperature=0.3)
 
 def build_chain(system_prompt:str):

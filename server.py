@@ -48,7 +48,8 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://your-frontend.vercel.app"
+        "https://your-frontend.vercel.app",
+        "https://ai-video-agent-peach.vercel.app"
     ],
     allow_credentials=True,
     allow_methods=["*"],
